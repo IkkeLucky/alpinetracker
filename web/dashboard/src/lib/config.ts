@@ -11,8 +11,14 @@ const dateFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'short', timeSty
 
 export const formatDate = (iso: string) => dateFormat.format(new Date(iso));
 
-/** Added to a product's cost to suggest its sale price. */
-export const DEFAULT_MARKUP_PERCENT = 40;
+// Added to a product's cost to suggest its sale price. Exceptions go by category
+// name, so renaming the category in the admin site means updating it here too.
+const DEFAULT_MARKUP_PERCENT = 40;
+const CATEGORY_MARKUP_PERCENT = new Map([['mercería', 100]]);
+
+export const defaultMarkup = (categoryName = '') =>
+  CATEGORY_MARKUP_PERCENT.get(categoryName.trim().toLowerCase()) ?? DEFAULT_MARKUP_PERCENT;
+
 const ROUND_UP_TO = 100; // Like the shop's price list: 4274 -> 4300. Use 1 for whole pesos.
 
 /** Cost plus the markup, always rounded up. */

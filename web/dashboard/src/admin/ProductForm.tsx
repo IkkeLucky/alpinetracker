@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { DEFAULT_MARKUP_PERCENT, salePrice } from '../lib/config';
+import { defaultMarkup, salePrice } from '../lib/config';
 import { store } from '../lib/store';
 import { shrinkImage } from '../lib/shrinkImage';
 import type { Category, Product } from '../lib/types';
@@ -16,11 +16,21 @@ export default function ProductForm({ product, cost, categories, onCancel, onSav
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [costText, setCostText] = useState(cost?.toString() ?? '');
-  const [markup, setMarkup] = useState(String(DEFAULT_MARKUP_PERCENT));
+  const [categoryId, setCategoryId] = useState(product?.category_id ?? null);
+  const markupFor = (id: number | null) => String(defaultMarkup(categories.find((c) => c.id === id)?.name));
+  const [markup, setMarkup] = useState(markupFor(categoryId));
   const [price, setPrice] = useState(product?.price.toString() ?? '');
 
   function suggestPrice(newCost: string, newMarkup: string) {
     if (newCost && newMarkup) setPrice(String(salePrice(Number(newCost), Number(newMarkup))));
+  }
+
+  function changeCategory(id: number | null) {
+    setCategoryId(id);
+    if (markup !== markupFor(categoryId)) return; // Typed by hand: keep it.
+    setMarkup(markupFor(id));
+    // Moving an existing product to another category doesn't change its price.
+    if (!product) suggestPrice(costText, markupFor(id));
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -56,7 +66,7 @@ export default function ProductForm({ product, cost, categories, onCancel, onSav
         description: text('description'),
         price: Number(form.get('price')),
         stock: Number(form.get('stock')),
-        category_id: Number(form.get('category')) || null,
+        category_id: categoryId,
         image_url,
         active: form.get('active') !== null,
       };
@@ -136,7 +146,7 @@ export default function ProductForm({ product, cost, categories, onCancel, onSav
       <div className="pair">
         <label>
           Categoría
-          <select name="category" defaultValue={product?.category_id ?? ''}>
+          <select value={categoryId ?? ''} onChange={(e) => changeCategory(Number(e.target.value) || null)}>
             <option value="">Sin categoría</option>
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
