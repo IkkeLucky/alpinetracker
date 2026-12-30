@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { DEFAULT_MARKUP_PERCENT, salePrice } from '../lib/config';
 import { store } from '../lib/store';
 import { shrinkImage } from '../lib/shrinkImage';
 import type { Category, Product } from '../lib/types';
@@ -14,6 +15,13 @@ type Props = {
 export default function ProductForm({ product, cost, categories, onCancel, onSaved }: Props) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [costText, setCostText] = useState(cost?.toString() ?? '');
+  const [markup, setMarkup] = useState(String(DEFAULT_MARKUP_PERCENT));
+  const [price, setPrice] = useState(product?.price.toString() ?? '');
+
+  function suggestPrice(newCost: string, newMarkup: string) {
+    if (newCost && newMarkup) setPrice(String(salePrice(Number(newCost), Number(newMarkup))));
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,7 +84,7 @@ export default function ProductForm({ product, cost, categories, onCancel, onSav
       </label>
       <div className="pair">
         <label>
-          Costo por unidad (solo lo ve el administrador)
+          Costo por unidad
           <input
             name="cost"
             type="number"
@@ -84,7 +92,26 @@ export default function ProductForm({ product, cost, categories, onCancel, onSav
             min="0"
             max="9999999999"
             step="0.01"
-            defaultValue={cost ?? undefined}
+            value={costText}
+            onChange={(e) => {
+              setCostText(e.target.value);
+              suggestPrice(e.target.value, markup);
+            }}
+          />
+        </label>
+        <label>
+          Aumento (%)
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            max="10000"
+            step="0.01"
+            value={markup}
+            onChange={(e) => {
+              setMarkup(e.target.value);
+              suggestPrice(costText, e.target.value);
+            }}
           />
         </label>
         <label>
@@ -96,26 +123,33 @@ export default function ProductForm({ product, cost, categories, onCancel, onSav
             min="0"
             max="9999999999"
             step="0.01"
-            defaultValue={product?.price}
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
             required
           />
+        </label>
+      </div>
+      <p className="hint">
+        El precio se calcula solo al cambiar el costo o el aumento, redondeado hacia arriba. También podés
+        escribirlo a mano. El costo solo lo ve el administrador.
+      </p>
+      <div className="pair">
+        <label>
+          Categoría
+          <select name="category" defaultValue={product?.category_id ?? ''}>
+            <option value="">Sin categoría</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           Stock
           <input name="stock" type="number" min="0" max="2147483647" step="1" defaultValue={product?.stock ?? 0} required />
         </label>
       </div>
-      <label>
-        Categoría
-        <select name="category" defaultValue={product?.category_id ?? ''}>
-          <option value="">Sin categoría</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
       {product?.image_url && (
         <div className="current-image">
           <img src={product.image_url} alt="Foto actual" />
