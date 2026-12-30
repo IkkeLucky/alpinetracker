@@ -1,48 +1,50 @@
-# Alpine E-Bike Fleet Tracker
+# LibreriaApp
 
-Edge-first GPS/BLE fleet tracking and geofencing for e-bike rentals in alpine terrain
-(initial focus: Sestriere / Via Lattea, Piedmont, Italy). Geofencing and lock decisions run
-locally on-device against a trail-corridor polygon, with store-and-forward reporting once
-connectivity returns — built for cellular dead zones and GPS canopy loss that generic
-urban bike-share tracking doesn't handle.
+Online catalogue for a stationery shop, with an admin site for the owner.
 
-See [`docs/project-brief.md`](docs/project-brief.md) for the full concept, hardware BOM,
-connectivity architecture, compliance requirements, and business/funding context.
+- `/`: the shop. Customers browse, filter by category, search, and open a product.
+- `/admin`: the owner signs in and manages products (price, stock, photo, published or
+  hidden) and categories.
 
-## Repository layout
+There is no cart, ordering or payment yet.
 
 ```
-firmware/bike-unit/   ESP32 firmware: GPS + local geofence evaluation + servo lock + OLED + reports to Supabase
-backend/server/       Optional local report-ingest server (Node.js/Express) for offline bench testing
-web/dashboard/         Operator web app: live fleet map + geofence-polygon editor (React/Leaflet/Supabase)
-supabase/              SQL schema for the Supabase project the dashboard and the bike unit both talk to
-mobile/               Placeholder for the Flutter rider/operator app (not started yet)
-docs/                 Project brief and reference material
+web/dashboard/    The web app: shop and admin (React, Vite, TypeScript)
+supabase/         Database schema: tables, permissions, photo storage
 ```
 
-## Current milestones
+The app still lives in `web/dashboard` because the existing Vercel project may be pointed at
+that folder. Move it only together with Vercel's "Root Directory" setting.
 
-**ESP32 proof-of-concept** — per the brief's "current prototype starting point": ESP32 reads
-GPS over UART, evaluates a trail-corridor geofence polygon locally in firmware, drives a servo
-as the lock stand-in, shows status on an OLED, and reports over Wi-Fi directly to Supabase —
-buffering reports locally when Wi-Fi is unavailable and flushing the backlog on reconnect. The
-throwaway `backend/server` from the very first prototype pass still works as an offline
-alternative if you want to bench-test without touching Supabase.
+## Run it
 
-Status: firmware written and hand-reviewed; **not yet flashed/tested on real hardware** (needs
-a local machine with the ESP32 attached and PlatformIO able to reach its package registry —
-see `firmware/bike-unit/README.md`).
+```sh
+cd web/dashboard
+npm install
+npm run dev
+```
 
-**Operator web dashboard** — a fleet map (live positions, geofence status, lock state) and a
-geofence editor that draws the trail-corridor polygon on a map and exports it as a firmware C
-array, GeoJSON, or (once Supabase is configured) saves it straight to the database.
+Without Supabase settings it runs on sample data: the admin site needs no password and
+changes disappear on reload.
 
-Status: running, built, and manually verified end-to-end (draw → save → export all confirmed
-working). Works with mock data out of the box; wire up Supabase per `web/dashboard/README.md`
-for live/persistent data.
+Shop name, currency and number format are in `web/dashboard/src/lib/config.ts`.
 
-## Getting started
+## Supabase setup
 
-- Firmware: [`firmware/bike-unit/README.md`](firmware/bike-unit/README.md)
-- Bench backend: [`backend/server/README.md`](backend/server/README.md)
-- Web dashboard: [`web/dashboard/README.md`](web/dashboard/README.md)
+1. In the project's SQL Editor, run `supabase/schema.sql`.
+2. Reusing the old Alpine Tracker project? Also run `supabase/remove-alpine-tables.sql`. It
+   permanently deletes the old tables, which anyone with the public key could edit.
+3. Authentication -> Users -> Add user: create the owner's account with a password.
+4. Make that account an admin, in the SQL Editor:
+
+   ```sql
+   insert into public.admins (user_id)
+   select id from auth.users where email = 'owner@example.com';
+   ```
+
+5. Copy the project URL and the anon / publishable key (never the service_role / secret key)
+   into `web/dashboard/.env.local` (see `.env.example`), and into Vercel's environment
+   variables under the same names. Redeploy after changing them.
+
+Permissions are enforced by the database (row level security), not by the web page: visitors
+can only read published products, and only accounts in `admins` can change anything.

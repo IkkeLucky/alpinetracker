@@ -1,107 +1,98 @@
--- Alpine E-Bike Fleet Tracker — Supabase schema.
---
--- Run this in the Supabase project's SQL editor (Database -> SQL Editor)
--- after creating a new project. This is the prototype/bench-testing shape:
--- one bike unit's worth of columns, one geofence per site. It is NOT the
--- event-sourced backend described in docs/project-brief.md — that's a
--- later, deliberate step once the data model needs to handle concurrent
--- out-of-order device reports at fleet scale.
+-- LibreriaApp: Supabase schema.
+-- Run in the project's SQL Editor. Safe to re-run.
+-- Then make yourself an admin: see "Supabase setup" in README.md.
 
-create table if not exists devices (
-  id text primary key,
-  name text,
-  created_at timestamptz not null default now()
-);
-
-create table if not exists reports (
+create table if not exists public.categories (
   id bigint generated always as identity primary key,
-  device_id text not null references devices(id) on delete cascade,
-  reported_at timestamptz not null,
-  lat double precision not null,
-  lon double precision not null,
-  inside_geofence boolean not null,
-  locked boolean not null,
-  satellites integer,
-  battery integer,
+  name text not null unique check (length(trim(name)) between 1 and 60),
   created_at timestamptz not null default now()
 );
 
-create index if not exists reports_device_id_reported_at_idx
-  on reports (device_id, reported_at desc);
-
-create table if not exists geofences (
-  id text primary key,
-  name text not null,
-  -- Array of [lat, lon] pairs, same shape the firmware and dashboard use —
-  -- see firmware/bike-unit/src/geofence.cpp and web/dashboard/src/lib/geofence.ts.
-  polygon jsonb not null,
+create table if not exists public.products (
+  id bigint generated always as identity primary key,
+  name text not null check (length(trim(name)) between 1 and 120),
+  description text not null default '',
+  price numeric(12, 2) not null check (price >= 0),
+  stock integer not null default 0 check (stock >= 0),
+  category_id bigint references public.categories (id) on delete set null,
+  image_url text,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
-alter table devices enable row level security;
-alter table reports enable row level security;
-alter table geofences enable row level security;
+create index if not exists products_category_id_idx on public.products (category_id);
 
--- PROTOTYPE-ONLY policies: the anon key can read/write everything. Fine for
--- a private bench project nobody else has the URL to; replace with real
--- auth-scoped policies (e.g. device API keys for inserts, operator auth for
--- the dashboard) before any GDPR-relevant pilot with real riders' location
--- data — see the Compliance section of docs/project-brief.md.
--- (drop-then-create makes this whole script safe to re-run as it evolves)
-drop policy if exists "anon full access" on devices;
-create policy "anon full access" on devices for all using (true) with check (true);
-drop policy if exists "anon full access" on reports;
-create policy "anon full access" on reports for all using (true) with check (true);
-drop policy if exists "anon full access" on geofences;
-create policy "anon full access" on geofences for all using (true) with check (true);
+-- Who may use the admin site. Rows are only ever added from the SQL Editor:
+-- there is deliberately no policy letting the app write here.
+create table if not exists public.admins (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
 
--- Lets the dashboard subscribe to new reports and geofence edits in real time.
-do $$
-begin
-  if not exists (
-    select 1 from pg_publication_tables
-    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'reports'
-  ) then
-    alter publication supabase_realtime add table reports;
-  end if;
-  if not exists (
-    select 1 from pg_publication_tables
-    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'geofences'
-  ) then
-    alter publication supabase_realtime add table geofences;
-  end if;
-end $$;
-
--- `default now()` on updated_at only fires on INSERT, not UPDATE — the
--- geofence editor's upsert was silently leaving it stuck at creation time.
--- A trigger is the fix that holds regardless of which client writes the row
--- (dashboard upsert, SQL editor, anything added later).
-create or replace function set_updated_at()
-returns trigger as $$
+create or replace function public.set_updated_at()
+returns trigger language plpgsql set search_path = '' as $$
 begin
   new.updated_at = now();
   return new;
 end;
-$$ language plpgsql;
+$$;
 
-drop trigger if exists geofences_set_updated_at on geofences;
-create trigger geofences_set_updated_at
-  before update on geofences
-  for each row
-  execute function set_updated_at();
+drop trigger if exists products_set_updated_at on public.products;
+create trigger products_set_updated_at
+  before update on public.products
+  for each row execute function public.set_updated_at();
 
--- Seed the bench device. The firmware's device_id (DEVICE_ID in
--- firmware/bike-unit/include/secrets.h) must have a matching row here —
--- reports.device_id is a foreign key, so an unregistered device's inserts
--- fail outright. Add one row per real bike unit as you bring them online.
-insert into devices (id, name) values ('bike-001', 'Bike 001 (bench prototype)')
-  on conflict (id) do nothing;
+-- security definer: reads the admins table, which clients cannot see.
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.admins where user_id = auth.uid());
+$$;
 
--- Seed the placeholder Sestriere / Via Lattea polygon so the dashboard has
--- something to show immediately. Replace with real surveyed coordinates
--- via the geofence editor before relying on this for anything but a demo.
-insert into geofences (id, name, polygon) values (
-  'sestriere-via-lattea',
-  'Sestriere / Via Lattea',
-  '[[44.965,6.865],[44.968,6.885],[44.960,6.900],[44.945,6.895],[44.940,6.870],[44.950,6.860]]'
-) on conflict (id) do nothing;
+alter table public.categories enable row level security;
+alter table public.products enable row level security;
+alter table public.admins enable row level security;
+
+-- Explicit grants, so this doesn't depend on the project's default privileges.
+-- Row level security below decides which rows each request can touch.
+revoke all on public.admins from anon, authenticated;
+revoke all on public.categories, public.products from anon, authenticated;
+grant select on public.categories, public.products to anon, authenticated;
+grant insert, update, delete on public.categories, public.products to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+
+drop policy if exists "anyone reads categories" on public.categories;
+create policy "anyone reads categories" on public.categories
+  for select using (true);
+drop policy if exists "admins write categories" on public.categories;
+create policy "admins write categories" on public.categories
+  for all to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+
+drop policy if exists "anyone reads active products" on public.products;
+create policy "anyone reads active products" on public.products
+  for select using (active or (select public.is_admin()));
+drop policy if exists "admins write products" on public.products;
+create policy "admins write products" on public.products
+  for all to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+
+-- Product photos: public to view, admins only to upload. 5 MB, images only.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('product-images', 'product-images', true, 5242880,
+        array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "admins manage product images" on storage.objects;
+create policy "admins manage product images" on storage.objects
+  for all to authenticated
+  using (bucket_id = 'product-images' and (select public.is_admin()))
+  with check (bucket_id = 'product-images' and (select public.is_admin()));
+
+-- Starter categories, only when there are none yet.
+insert into public.categories (name)
+select unnest(array['Cuadernos', 'Escritura', 'Arte', 'Carpetas y archivo', 'Mochilas', 'Oficina'])
+where not exists (select 1 from public.categories);

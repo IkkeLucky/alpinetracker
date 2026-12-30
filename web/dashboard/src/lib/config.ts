@@ -1,0 +1,8 @@
+// Shop-wide settings. Change these for the real shop.
+export const SHOP_NAME = 'LibreriaApp';
+const LOCALE = 'es-AR';
+const CURRENCY = 'ARS';
+
+const priceFormat = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY });
+
+export const formatPrice = (price: number) => priceFormat.format(price);
