@@ -5,7 +5,7 @@ import { matches } from '../lib/search';
 import ProductImage from './ProductImage';
 
 export default function Catalog() {
-  const { catalog, failed, reload } = useCatalog();
+  const { data: catalog, failed, reload } = useCatalog();
   // In the URL so a search or category can be shared and survives "back".
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';

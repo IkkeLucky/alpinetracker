@@ -5,7 +5,8 @@ import { SHOP_NAME } from '../lib/config';
 import { supabase } from '../lib/supabase';
 import Categories from './Categories';
 import Products from './Products';
-import { useCatalog } from '../lib/store';
+import Sales from './Sales';
+import { useAdminData } from '../lib/store';
 
 export default function Admin() {
   return supabase ? <Gate db={supabase} /> : <Panel />;
@@ -100,8 +101,8 @@ function Login({ db }: { db: SupabaseClient }) {
 }
 
 function Panel({ onSignOut }: { onSignOut?: () => void }) {
-  const [tab, setTab] = useState<'products' | 'categories'>('products');
-  const { catalog, failed, reload } = useCatalog();
+  const [tab, setTab] = useState<'products' | 'sales' | 'categories'>('products');
+  const { data, failed, reload } = useAdminData();
 
   return (
     <div className="admin">
@@ -116,6 +117,9 @@ function Panel({ onSignOut }: { onSignOut?: () => void }) {
           <button aria-pressed={tab === 'products'} onClick={() => setTab('products')}>
             Productos
           </button>
+          <button aria-pressed={tab === 'sales'} onClick={() => setTab('sales')}>
+            Ventas
+          </button>
           <button aria-pressed={tab === 'categories'} onClick={() => setTab('categories')}>
             Categorías
           </button>
@@ -129,13 +133,10 @@ function Panel({ onSignOut }: { onSignOut?: () => void }) {
             No pudimos cargar los datos. <button onClick={() => void reload()}>Reintentar</button>
           </div>
         )}
-        {!catalog && !failed && <p className="notice">Cargando…</p>}
-        {catalog &&
-          (tab === 'products' ? (
-            <Products {...catalog} reload={reload} />
-          ) : (
-            <Categories {...catalog} reload={reload} />
-          ))}
+        {!data && !failed && <p className="notice">Cargando…</p>}
+        {data && tab === 'products' && <Products {...data} reload={reload} />}
+        {data && tab === 'sales' && <Sales sales={data.sales} reload={reload} />}
+        {data && tab === 'categories' && <Categories {...data} reload={reload} />}
       </main>
     </div>
   );

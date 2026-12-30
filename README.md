@@ -4,9 +4,12 @@ Online catalogue for a stationery shop, with an admin site for the owner.
 
 - `/`: the shop. Customers browse, filter by category, search, and open a product.
 - `/admin`: the owner signs in and manages products (price, stock, photo, published or
-  hidden) and categories.
+  hidden) and categories. It also holds what each product cost, records sales by hand
+  (which lowers the stock), and shows the earnings. Costs and sales are visible to admins only.
 
 There is no cart, ordering or payment yet.
+
+This repository is public: never commit price lists or import files that contain costs.
 
 ```
 web/dashboard/    The web app: shop and admin (React, Vite, TypeScript)
@@ -31,7 +34,8 @@ Shop name, currency and number format are in `web/dashboard/src/lib/config.ts`.
 
 ## Supabase setup
 
-1. In the project's SQL Editor, run `supabase/schema.sql`.
+1. In the project's SQL Editor, run `supabase/schema.sql`. Run it again whenever it changes: it
+   keeps existing data.
 2. Reusing the old Alpine Tracker project? Also run `supabase/remove-alpine-tables.sql`. It
    permanently deletes the old tables, which anyone with the public key could edit.
 3. Authentication -> Users -> Add user: create the owner's account with a password.

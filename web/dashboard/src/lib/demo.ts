@@ -1,4 +1,4 @@
-import type { Category, Product, Store } from './types';
+import { InsufficientStockError, type Category, type Costs, type Product, type Sale, type Store } from './types';
 
 // Sample catalogue used until Supabase is connected. Lives in memory only:
 // edits made in the admin site disappear on reload.
@@ -37,6 +37,9 @@ let products: Product[] = sample.map(([name, description, price, stock, category
   active: true,
 }));
 
+const costs: Costs = new Map(products.map((p) => [p.id, Math.round(p.price / 1.4)]));
+let sales: Sale[] = [];
+
 const nextId = (rows: { id: number }[]) => Math.max(0, ...rows.map((r) => r.id)) + 1;
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'es');
 
@@ -44,11 +47,36 @@ export const demoStore: Store = {
   listCategories: async () => [...categories].sort(byName),
   listProducts: async () => [...products].sort(byName),
   getProduct: async (id) => products.find((p) => p.id === id) ?? null,
-  async saveProduct(id, input) {
-    products =
-      id === null
-        ? [...products, { ...input, id: nextId(products) }]
-        : products.map((p) => (p.id === id ? { ...input, id } : p));
+  async saveProduct(id, input, cost) {
+    const saved = { ...input, id: id ?? nextId(products) };
+    products = [...products.filter((p) => p.id !== saved.id), saved];
+    if (cost === null) costs.delete(saved.id);
+    else costs.set(saved.id, cost);
+  },
+  listCosts: async () => new Map(costs),
+  listSales: async () => sales,
+  async recordSale(productId, quantity, unitPrice) {
+    const product = products.find((p) => p.id === productId);
+    if (!product || product.stock < quantity) throw new InsufficientStockError();
+    products = products.map((p) => (p.id === productId ? { ...p, stock: p.stock - quantity } : p));
+    const sale = {
+      id: nextId(sales),
+      product_id: productId,
+      product_name: product.name,
+      quantity,
+      unit_price: unitPrice,
+      unit_cost: costs.get(productId) ?? null,
+      sold_at: new Date().toISOString(),
+    };
+    sales = [sale, ...sales];
+  },
+  async cancelSale(id) {
+    const sale = sales.find((s) => s.id === id);
+    if (!sale) return;
+    sales = sales.filter((s) => s.id !== id);
+    products = products.map((p) =>
+      p.id === sale.product_id ? { ...p, stock: p.stock + sale.quantity } : p,
+    );
   },
   async deleteProduct(id) {
     products = products.filter((p) => p.id !== id);

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Category, Product, Store } from './types';
+import { InsufficientStockError, type Category, type Product, type Sale, type Store } from './types';
 
 const url = import.meta.env.PUBLIC_SUPABASE_URL;
 const anonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY;
@@ -10,26 +10,28 @@ export const supabase: SupabaseClient | null = url && anonKey ? createClient(url
 const PRODUCT_COLUMNS = 'id,name,description,price,stock,category_id,image_url,active';
 const PAGE = 1000; // Supabase returns at most 1000 rows per request by default.
 
+async function fetchAll<Row>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown }>,
+): Promise<Row[]> {
+  const all: Row[] = [];
+  for (;;) {
+    const { data } = await page(all.length, all.length + PAGE - 1);
+    const rows = data as Row[];
+    all.push(...rows);
+    if (rows.length < PAGE) return all;
+  }
+}
+
 export function createSupabaseStore(db: SupabaseClient): Store {
   return {
     async listCategories() {
       const { data } = await db.from('categories').select('id,name').order('name').throwOnError();
       return data as Category[];
     },
-    async listProducts() {
-      const all: Product[] = [];
-      for (;;) {
-        const { data } = await db
-          .from('products')
-          .select(PRODUCT_COLUMNS)
-          .order('name')
-          .order('id')
-          .range(all.length, all.length + PAGE - 1)
-          .throwOnError();
-        all.push(...(data as Product[]));
-        if (data.length < PAGE) return all;
-      }
-    },
+    listProducts: () =>
+      fetchAll<Product>((from, to) =>
+        db.from('products').select(PRODUCT_COLUMNS).order('name').order('id').range(from, to).throwOnError(),
+      ),
     async getProduct(id) {
       const { data } = await db
         .from('products')
@@ -39,13 +41,38 @@ export function createSupabaseStore(db: SupabaseClient): Store {
         .throwOnError();
       return data as Product | null;
     },
+    async saveProduct(id, input, cost) {
+      await db.rpc('save_product', { p_id: id, p_product: input, p_cost: cost }).throwOnError();
+    },
+    async listCosts() {
+      const rows = await fetchAll<{ product_id: number; cost: number }>((from, to) =>
+        db.from('product_costs').select('product_id,cost').order('product_id').range(from, to).throwOnError(),
+      );
+      return new Map(rows.map((r) => [r.product_id, r.cost]));
+    },
+    listSales: () =>
+      fetchAll<Sale>((from, to) =>
+        db
+          .from('sales')
+          .select('id,product_id,product_name,quantity,unit_price,unit_cost,sold_at')
+          .order('id', { ascending: false })
+          .range(from, to)
+          .throwOnError(),
+      ),
+    async recordSale(productId, quantity, unitPrice) {
+      const { error } = await db.rpc('record_sale', {
+        p_product_id: productId,
+        p_quantity: quantity,
+        p_unit_price: unitPrice,
+      });
+      if (error?.message === 'insufficient_stock') throw new InsufficientStockError();
+      if (error) throw error;
+    },
+    async cancelSale(id) {
+      await db.rpc('cancel_sale', { p_sale_id: id }).throwOnError();
+    },
     // .select().single() on writes: row level security silently matches zero
     // rows when the user isn't allowed, and this turns that into an error.
-    async saveProduct(id, input) {
-      const table = db.from('products');
-      const query = id === null ? table.insert(input) : table.update(input).eq('id', id);
-      await query.select('id').single().throwOnError();
-    },
     async deleteProduct(id) {
       await db.from('products').delete().eq('id', id).select('id').single().throwOnError();
     },

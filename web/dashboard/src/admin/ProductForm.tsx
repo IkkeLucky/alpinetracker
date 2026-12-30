@@ -5,12 +5,13 @@ import type { Category, Product } from '../lib/types';
 
 type Props = {
   product: Product | null;
+  cost: number | null;
   categories: Category[];
   onCancel: () => void;
   onSaved: () => Promise<void>;
 };
 
-export default function ProductForm({ product, categories, onCancel, onSaved }: Props) {
+export default function ProductForm({ product, cost, categories, onCancel, onSaved }: Props) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -42,7 +43,7 @@ export default function ProductForm({ product, categories, onCancel, onSaved }: 
     try {
       if (image) newUrl = await store.uploadImage(image);
       const image_url = newUrl ?? (form.get('remove-image') ? null : oldUrl);
-      await store.saveProduct(product?.id ?? null, {
+      const input = {
         name,
         description: text('description'),
         price: Number(form.get('price')),
@@ -50,7 +51,8 @@ export default function ProductForm({ product, categories, onCancel, onSaved }: 
         category_id: Number(form.get('category')) || null,
         image_url,
         active: form.get('active') !== null,
-      });
+      };
+      await store.saveProduct(product?.id ?? null, input, text('cost') ? Number(text('cost')) : null);
       if (oldUrl && oldUrl !== image_url) await store.deleteImage(oldUrl);
       await onSaved();
     } catch (cause) {
@@ -74,7 +76,19 @@ export default function ProductForm({ product, categories, onCancel, onSaved }: 
       </label>
       <div className="pair">
         <label>
-          Precio
+          Costo por unidad (solo lo ve el administrador)
+          <input
+            name="cost"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            max="9999999999"
+            step="0.01"
+            defaultValue={cost ?? undefined}
+          />
+        </label>
+        <label>
+          Precio de venta
           <input
             name="price"
             type="number"
