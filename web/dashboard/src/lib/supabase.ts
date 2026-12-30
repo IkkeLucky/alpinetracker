@@ -57,13 +57,22 @@ export function createSupabaseStore(db: SupabaseClient): Store {
     async deleteCategory(id) {
       await db.from('categories').delete().eq('id', id).select('id').single().throwOnError();
     },
-    async uploadImage(file) {
-      const extension = file.type.split('/')[1];
+    async uploadImage(image) {
+      const extension = image.type.split('/')[1];
       const path = `${crypto.randomUUID()}.${extension}`;
       const bucket = db.storage.from('product-images');
-      const { error } = await bucket.upload(path, file, { contentType: file.type });
+      const { error } = await bucket.upload(path, image, {
+        contentType: image.type,
+        cacheControl: '31536000', // A new photo gets a new name, so browsers can keep it.
+      });
       if (error) throw error;
       return bucket.getPublicUrl(path).data.publicUrl;
+    },
+    async deleteImage(url) {
+      const path = url.split('/product-images/')[1];
+      if (!path) return;
+      const { error } = await db.storage.from('product-images').remove([path]);
+      if (error) console.error(error); // Only wastes a little space.
     },
   };
 }

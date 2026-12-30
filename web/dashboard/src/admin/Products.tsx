@@ -16,6 +16,7 @@ export default function Products({ products, categories, reload }: Props) {
     if (!window.confirm(`¿Eliminar "${product.name}"? No se puede deshacer.`)) return;
     try {
       await store.deleteProduct(product.id);
+      if (product.image_url) await store.deleteImage(product.image_url);
       setError('');
       await reload();
     } catch (cause) {
@@ -80,7 +81,7 @@ export default function Products({ products, categories, reload }: Props) {
                   <td>{p.name}</td>
                   <td>{categoryName(p.category_id)}</td>
                   <td className="number">{formatPrice(p.price)}</td>
-                  <td className={p.stock ? 'number' : 'number out'}>{p.stock}</td>
+                  <td className={p.stock ? 'number stock' : 'number stock out'}>{p.stock}</td>
                   <td>{p.active ? 'Publicado' : 'Oculto'}</td>
                   <td className="actions">
                     <button onClick={() => setEditing(p)} aria-label={`Editar ${p.name}`}>

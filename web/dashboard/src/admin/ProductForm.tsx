@@ -1,10 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { store } from '../lib/store';
+import { shrinkImage } from '../lib/shrinkImage';
 import type { Category, Product } from '../lib/types';
-
-// Same limits as the product-images bucket in supabase/schema.sql.
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 type Props = {
   product: Product | null;
@@ -22,19 +19,29 @@ export default function ProductForm({ product, categories, onCancel, onSaved }: 
     const form = new FormData(event.currentTarget);
     const text = (key: string) => String(form.get(key)).trim();
     const name = text('name');
-    const image = form.get('image') as File;
+    const photo = form.get('image') as File;
+    const oldUrl = product?.image_url ?? null;
 
     if (!name) return setError('Escribí el nombre del producto.');
-    if (image.size > 0 && !IMAGE_TYPES.includes(image.type)) {
-      return setError('La foto tiene que ser JPG, PNG o WebP.');
-    }
-    if (image.size > MAX_IMAGE_BYTES) return setError('La foto no puede pesar más de 5 MB.');
 
     setBusy(true);
     setError('');
+    let image: Blob | null = null;
+    if (photo.size > 0) {
+      try {
+        image = await shrinkImage(photo);
+      } catch (cause) {
+        console.error(cause);
+        setError('No pudimos leer la foto. Probá con otra, en formato JPG o PNG.');
+        setBusy(false);
+        return;
+      }
+    }
+
+    let newUrl: string | null = null;
     try {
-      let image_url = form.get('remove-image') ? null : (product?.image_url ?? null);
-      if (image.size > 0) image_url = await store.uploadImage(image);
+      if (image) newUrl = await store.uploadImage(image);
+      const image_url = newUrl ?? (form.get('remove-image') ? null : oldUrl);
       await store.saveProduct(product?.id ?? null, {
         name,
         description: text('description'),
@@ -44,9 +51,11 @@ export default function ProductForm({ product, categories, onCancel, onSaved }: 
         image_url,
         active: form.get('active') !== null,
       });
+      if (oldUrl && oldUrl !== image_url) await store.deleteImage(oldUrl);
       await onSaved();
     } catch (cause) {
       console.error(cause);
+      if (newUrl) await store.deleteImage(newUrl);
       setError('No pudimos guardar el producto. Intentá de nuevo.');
       setBusy(false);
     }
@@ -102,8 +111,8 @@ export default function ProductForm({ product, categories, onCancel, onSaved }: 
         </div>
       )}
       <label>
-        {product?.image_url ? 'Cambiar foto' : 'Foto'} (JPG, PNG o WebP, hasta 5 MB)
-        <input name="image" type="file" accept={IMAGE_TYPES.join(',')} />
+        {product?.image_url ? 'Cambiar foto' : 'Foto'} (se achica sola antes de subirla)
+        <input name="image" type="file" accept="image/*" />
       </label>
       <label className="check">
         <input name="active" type="checkbox" defaultChecked={product?.active ?? true} /> Publicado en la tienda

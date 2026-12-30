@@ -23,6 +23,8 @@ export type Store = {
   deleteProduct(id: number): Promise<void>;
   saveCategory(id: number | null, name: string): Promise<void>;
   deleteCategory(id: number): Promise<void>;
-  /** Stores the photo and returns its public URL. */
-  uploadImage(file: File): Promise<string>;
+  /** Stores an already shrunk photo and returns its public URL. */
+  uploadImage(image: Blob): Promise<string>;
+  /** Frees the space of a photo no product uses any more. Never throws. */
+  deleteImage(url: string): Promise<void>;
 };

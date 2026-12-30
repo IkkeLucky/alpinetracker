@@ -63,5 +63,6 @@ export const demoStore: Store = {
     categories = categories.filter((c) => c.id !== id);
     products = products.map((p) => (p.category_id === id ? { ...p, category_id: null } : p));
   },
-  uploadImage: async (file) => URL.createObjectURL(file),
+  uploadImage: async (image) => URL.createObjectURL(image),
+  deleteImage: async (url) => URL.revokeObjectURL(url),
 };

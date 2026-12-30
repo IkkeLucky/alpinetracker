@@ -10,6 +10,9 @@ export default function ShopLayout() {
         <Link to="/" className="label-logo">
           {SHOP_NAME}
         </Link>
+        <Link to="/admin" className="admin-link">
+          Admin
+        </Link>
       </header>
       <main>
         <Outlet />
