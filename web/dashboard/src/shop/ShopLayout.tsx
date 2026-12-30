@@ -1,5 +1,5 @@
 import { Link, Outlet } from 'react-router-dom';
-import { SHOP_NAME } from '../lib/config';
+import Logo from '../Logo';
 import { isDemo } from '../lib/store';
 
 export default function ShopLayout() {
@@ -8,7 +8,7 @@ export default function ShopLayout() {
       {isDemo && <p className="demo-bar">Catálogo de muestra: productos y precios de ejemplo.</p>}
       <header className="shop-header">
         <Link to="/" className="label-logo">
-          {SHOP_NAME}
+          <Logo />
         </Link>
         <Link to="/admin" className="admin-link">
           Admin

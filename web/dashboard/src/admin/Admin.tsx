@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { SHOP_NAME } from '../lib/config';
+import Logo from '../Logo';
 import { supabase } from '../lib/supabase';
 import Categories from './Categories';
 import Products from './Products';
@@ -83,6 +83,7 @@ function Login({ db }: { db: SupabaseClient }) {
 
   return (
     <form className="login form" onSubmit={submit}>
+      <Logo />
       <h1>Administración</h1>
       <label>
         Correo electrónico
@@ -112,7 +113,7 @@ function Panel({ onSignOut }: { onSignOut?: () => void }) {
         </p>
       )}
       <header className="admin-header">
-        <strong>{SHOP_NAME}</strong>
+        <Logo />
         <nav className="tabs">
           <button aria-pressed={tab === 'products'} onClick={() => setTab('products')}>
             Productos

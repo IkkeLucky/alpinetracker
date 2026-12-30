@@ -42,7 +42,7 @@ export default function Catalog() {
   return (
     <>
       <section className="finder">
-        <h1>Todo para escribir, dibujar y ordenar.</h1>
+        <h1>Todo para escribir, dibujar, coser y ordenar.</h1>
         <input
           type="search"
           aria-label="Buscar productos"

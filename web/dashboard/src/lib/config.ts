@@ -1,5 +1,5 @@
 // Shop-wide settings. Change these for the real shop.
-export const SHOP_NAME = 'LibreriaApp';
+export const SHOP_NAME = 'C&H Librería Variedades';
 const LOCALE = 'es-AR';
 const CURRENCY = 'ARS';
 

@@ -1,6 +1,6 @@
-# LibreriaApp
+# C&H Librería Variedades
 
-Online catalogue for a stationery shop, with an admin site for the owner.
+Online catalogue for a stationery and haberdashery shop, with an admin site for the owner.
 
 - `/`: the shop. Customers browse, filter by category, search, and open a product.
 - `/admin`: the owner signs in and manages products (price, stock, photo, published or
@@ -30,7 +30,9 @@ npm run dev
 Without Supabase settings it runs on sample data: the admin site needs no password and
 changes disappear on reload.
 
-Shop name, currency and number format are in `web/dashboard/src/lib/config.ts`.
+Shop name, currency and number format are in `web/dashboard/src/lib/config.ts`. The logo is
+`web/dashboard/public/logo.svg`; the page title and link preview are in `web/dashboard/index.html`,
+which also holds the site's address: update it there if the domain changes.
 
 ## Supabase setup
 

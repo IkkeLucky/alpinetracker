@@ -1,4 +1,4 @@
--- LibreriaApp: Supabase schema.
+-- C&H Librería Variedades: Supabase schema.
 -- Run in the project's SQL Editor. Safe to re-run.
 -- Then make yourself an admin: see "Supabase setup" in README.md.
 
