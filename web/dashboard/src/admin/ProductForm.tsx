@@ -130,7 +130,7 @@ export default function ProductForm({ product, cost, categories, onCancel, onSav
         </label>
       </div>
       <p className="hint">
-        El precio se calcula solo al cambiar el costo o el aumento, redondeado hacia arriba. También podés
+        El precio se calcula solo al cambiar el costo o el aumento, redondeado a los próximos $ 100. También podés
         escribirlo a mano. El costo solo lo ve el administrador.
       </p>
       <div className="pair">

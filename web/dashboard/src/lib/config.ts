@@ -13,7 +13,7 @@ export const formatDate = (iso: string) => dateFormat.format(new Date(iso));
 
 /** Added to a product's cost to suggest its sale price. */
 export const DEFAULT_MARKUP_PERCENT = 40;
-const ROUND_UP_TO = 1; // Whole pesos. 100 would give 4274 -> 4300.
+const ROUND_UP_TO = 100; // Like the shop's price list: 4274 -> 4300. Use 1 for whole pesos.
 
 /** Cost plus the markup, always rounded up. */
 export function salePrice(cost: number, markupPercent: number) {
