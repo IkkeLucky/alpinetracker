@@ -17,7 +17,7 @@ export default function ShopLayout() {
           Admin
         </Link>
         {isHome && (
-          <img className="banner-text" src="/vuelta-al-cole.webp" alt="Vuelta al cole" width="760" height="391" />
+          <img className="banner-text" src="/vuelta-al-cole.webp" alt="Vuelta al cole" width="760" height="380" />
         )}
         <img className="supplies" src="/utiles.webp" alt="" width="1443" height="755" />
       </header>
